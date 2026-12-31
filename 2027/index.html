@@ -1,0 +1,85 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#faf7ee"><meta name=referrer content=no-referrer><title>Мой 2027</title><link rel=manifest href=manifest.webmanifest><link rel=apple-touch-icon href=192.png>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:660px;padding:calc(22px + env(safe-area-inset-top)) 19px 110px;background:#faf7ee;color:#192956;font:16px/1.45 system-ui}header,nav,article,.line{display:flex;align-items:center;justify-content:space-between;gap:6px}button,input,textarea,select{font:inherit;color:inherit;border:0;border-radius:14px;padding:12px;background:#eae8df}button{cursor:pointer;touch-action:manipulation;font-weight:550}header button,article button{background:none}header,small,h3{letter-spacing:1.6px;font-size:11px;font-weight:700;text-transform:uppercase}h1,h2{font:normal 39px/1.15 Georgia;margin:14px 0;overflow-wrap:anywhere}h2{font-size:27px}i{color:#bd512a}p,small{color:#586177}section{background:#273674;color:white;padding:19px;border-radius:21px;margin:20px 0;position:relative;overflow:hidden}section:before{content:'';position:absolute;right:-60px;top:-145px;width:230px;height:230px;border:1px solid #ffffff30;border-radius:50%;box-shadow:0 0 0 12px #ffffff12,0 0 0 26px #ffffff10,0 0 0 41px #ffffff0a}strong{font:38px Georgia}#bars{display:flex;gap:3px;margin-top:16px}#bars b{height:14px;flex:1;background:#ffffff42;border-radius:3px}nav button{font-size:13px;padding:11px 8px;flex:auto}button.active,.primary{background:#273674;color:white}h3{margin:27px 0 6px;color:#865037}article{border-bottom:1px solid #dcd9ce;min-height:64px}article button{padding:9px 0}article button:first-child{width:42px;font-size:25px;color:#394a89}article button:nth-child(2){flex:1;text-align:left;overflow-wrap:anywhere}article span{display:block;color:#656c7d;font-size:13px;font-weight:400}article em{font:24px Georgia;color:#868b98}.done{color:#697565;text-decoration:line-through}#plus{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:max(20px,calc(50% - 306px));background:#ffa979;border-radius:30px;padding:14px 22px;box-shadow:0 5px 22px #19295626}dialog{border:none;background:#faf7ee;color:inherit;border-radius:24px;padding:22px;width:min(94%,480px)}dialog::backdrop{background:#10163680}textarea,select,input,dialog button,#gate button{width:100%;margin:6px 0;display:block}textarea{resize:vertical;min-height:125px}#gate{padding-top:12vh}label{font-size:14px}#gate p,dialog p{font-size:14px}[hidden]{display:none!important}
+</style>
+<header>✳　Личный дневник<button id=menu>Копия и помощь</button></header>
+<div id=gate><small>01 января · 2027</small><h1>Планы на <i>2027</i></h1><p>28 записей из блокнота защищены ключом. Вставь ключ или личную ссылку. На этом устройстве достаточно сделать это один раз.</p><input id=code placeholder="Ключ доступа" autocapitalize=off autocomplete=off><button class=primary id=enter>Открыть блокнот</button><p id=err role=alert></p></div>
+<main hidden id=home><h1>Планы на <i>2027</i></h1><section><div class=line><div><strong id=count></strong> выполнено</div><b id=pct></b></div><div id=bars></div></section>
+<nav id=tabs></nav><div id=list></div><button id=plus>＋ Новая цель</button></main>
+<dialog id=edit><small id=tag></small><h2 id=heading></h2><input placeholder="Чего я хочу?" id=titleBox maxlength=250><label>Статус<select id=statusBox><option>В планах</option><option>В процессе</option><option>Выполнено</option></select></label><label>Личная заметка<textarea id=note placeholder="Что произошло? Что дальше?"></textarea></label><button class=primary id=save>Сохранить</button><button id=removeBtn>Удалить цель</button><button onclick="edit.close()">Отмена</button></dialog>
+<dialog id=help><h2>Мой блокнот</h2><p>Нажми на кружок, чтобы отметить цель. Нажми на название, чтобы выбрать статус или оставить заметку. Исходные 28 записей закреплены навсегда.</p><p>На iPhone открой сайт в Safari → Поделиться → На экран «Домой». Веди записи через установленную иконку. Если приложение снова попросит ключ, вставь его из чата.</p><p id=offline>Подготовка офлайн-режима…</p><h2>Резервная копия</h2><p>Изменения хранятся только здесь. Сохраняй копию в iCloud Drive. Файл содержит ключ, цели и заметки в открытом виде. Не пересылай его.</p><button id=out class=primary>Скачать копию</button><button onclick="pick.click()">Восстановить из файла</button><input type=file hidden id=pick accept=".json,application/json"><button onclick="help.close()">Закрыть</button></dialog>
+<script src=book.js></script><script>
+const store='slx.plans27.v1', labels=['Все','В планах','В процессе','Готово']
+let base=[],data,filter=0,current
+const blank=()=>({s:0,n:''})
+async function decode(k){
+ const raw=Uint8Array.from(atob(k.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0)),a=Uint8Array.from(atob(book),c=>c.charCodeAt(0))
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+ return Object.freeze(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12)))))
+}
+function persist(d){
+ try{localStorage.setItem(store,JSON.stringify(d))}catch{alert('Не удалось сохранить. Проверь свободное место и доступ к хранилищу.');return false}
+ data=d;render();return true
+}
+async function openBook(k){
+ try{
+ const titles=await decode(k),prior=localStorage.getItem(store)
+ const d=prior?JSON.parse(prior):{k,items:titles.map(blank)}
+ base=titles
+ if(persist(d)){gate.hidden=true;home.hidden=false;code.value='';history.replaceState(null,'',location.pathname)}
+ }catch{err.textContent='Не удалось открыть блокнот. Проверь ключ или восстанови копию.'}
+}
+function render(){
+ let items=data.items,total=items.length,num=items.filter(x=>x.s===2).length
+ count.textContent=num+' / '+total;pct.textContent=Math.round(100*num/total)+'%'
+ bars.replaceChildren();tabs.replaceChildren();list.replaceChildren()
+ items.forEach((_,i)=>{let b=document.createElement('b');if(i<num)b.style.background='#ffa979';bars.append(b)})
+ labels.forEach((x,i)=>{let b=document.createElement('button');b.textContent=x;b.className=i===filter?'active':'';b.onclick=()=>{filter=i;render()};tabs.append(b)})
+ let last=''
+ items.forEach((x,i)=>{
+ if(filter&&x.s!==filter-1)return
+ const group=i<28?'Из блокнота · 01.01.2027':'Добавлено позже'
+ if(group!==last){let h=document.createElement('h3');h.textContent=last=group;list.append(h)}
+ let a=document.createElement('article')
+ a.innerHTML='<button></button><button></button><em>›</em>'
+ let [tick,t]=a.children
+ t.textContent=base[i]??x.t
+ tick.textContent=['○','◐','✓'][x.s];tick.setAttribute('aria-label',labels[x.s+1]+' · '+t.textContent)
+ if(x.s===2)t.className='done'
+ if(x.n||x.s===1){let s=document.createElement('span');s.textContent=[x.s===1?'В процессе':'',x.n.slice(0,52)+(x.n.length>52?'…':'')].filter(Boolean).join(' · ');t.append(s)}
+ tick.onclick=()=>{let d=structuredClone(data);d.items[i].s=x.s===2?0:2;persist(d)}
+ t.onclick=a.lastChild.onclick=()=>show(i);list.append(a)
+ })
+ if(!last)list.innerHTML='<p>Здесь пока нет целей с таким статусом.</p>'
+}
+function show(i){
+ current=i;let x=data.items[i]||blank()
+ tag.textContent=i<28?'Из блокнота · текст закреплён':'Мои дополнения'
+ heading.textContent=base[i]??(data.items[i]?'Моя цель':'Новая цель')
+ titleBox.hidden=i<28;titleBox.value=x.t||'';note.value=x.n;statusBox.selectedIndex=x.s
+ removeBtn.hidden=i<28||!data.items[i];edit.showModal()
+}
+plus.onclick=()=>show(data.items.length)
+save.onclick=()=>{
+ let d=structuredClone(data),x={s:statusBox.selectedIndex,n:note.value}
+ if(current>=28){x.t=titleBox.value.trim();if(!x.t)return titleBox.focus()}
+ if(current===d.items.length)filter=0
+ d.items[current]=x;if(persist(d)){edit.close();if(current===d.items.length-1)list.lastChild.scrollIntoView({block:'center'})}
+}
+removeBtn.onclick=()=>{if(current>=28&&confirm('Удалить добавленную цель и заметку?')){let d=structuredClone(data);d.items.splice(current,1);if(persist(d))edit.close()}}
+menu.onclick=()=>{out.hidden=!data;help.showModal()}
+out.onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...data,original:base})],{type:'application/json'}));a.download='Plans-2027-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+pick.onchange=async()=>{
+ try{let {k,items}=JSON.parse(await pick.files[0].text()),titles=await decode(k)
+ if(!Array.isArray(items)||items.length<28)throw Error()
+ items=items.map(({s,n,t},i)=>{if(![0,1,2].includes(s)||typeof n!=='string'||i>=28&&(typeof t!=='string'||!t.trim()))throw Error();return i<28?{s,n}:{s,n,t}})
+ if(confirm('Заменить текущие статусы, заметки и дополнительные цели данными из копии?')){base=titles;if(persist({k,items}))location.reload()}
+ }catch{alert('Файл не подходит. Нужна копия из этого блокнота.')}finally{pick.value=''}
+}
+enter.onclick=()=>openBook(code.value.trim().split('#').pop())
+code.onkeydown=e=>{if(e.key==='Enter')enter.click()}
+try{let k=JSON.parse(localStorage.getItem(store))?.k||location.hash.slice(1);if(k)openBook(k)}catch{err.textContent='Восстанови данные из копии.'}
+navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>offline.textContent='✓ Доступно без интернета').catch(()=>offline.textContent='Офлайн-режим недоступен. Открой сайт при подключении к сети.')
+</script></html>
